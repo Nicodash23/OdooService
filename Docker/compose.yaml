@@ -14,9 +14,9 @@ services:
       - HOST=database  #compose passa l'indirizzo del container database come host address ad odoo
       - USER=${DB_USER} 
       - PASSWORD=${DB_PASSWORD}
-    networks: #odoo si collega sia alla rete interna di backend sia alla rete collegata all'esterno per esporre il servizio
-      - backend #under the hood viene collegata una nuova porta eth al container per ogni network
-      - frontend
+    networks: #odoo si collega sia alla rete interna di backend_net sia alla rete collegata all'esterno per esporre il servizio
+      - backend_net #under the hood viene collegata una nuova porta eth al container per ogni network
+      - frontend_net
 
   database:
     image: postgres:19            #docker image di pg 19, da dockerhub
@@ -27,9 +27,24 @@ services:
     volumes:
       - ${DBDATA}:/var/lib/postgresql
     networks: #postgress è collegato soltanto alla rete interna in modo da impedire accessi diretti al db dall'esterno
-      - backend
+      - backend_net
+
+  frontend:
+    image: node:24-alpine            #docker image di node 24, da dockerhub
+    restart: unless-stopped
+    user: node                       #uid 1000, così i file creati nel bindmount non sono di root
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- -H 0.0.0.0"  #installa le dipendenze ed avvia next in modalità sviluppo
+    depends_on:
+      - odoo
+    ports:
+      - "3000:3000"
+    volumes: #Bindmount del codice sorgente
+      - ${FRONTEND_DATA_DIR}:/app
+    networks: #solo frontend_net: next raggiunge odoo su http://odoo:8069 ma non il database
+      - frontend_net
 
 networks:
-  backend:
+  backend_net:
     internal: true #questa linea elimina il default gateway e crea delle regole sul firewall per bloccare le comunicazioni
-  frontend:
+  frontend_net:

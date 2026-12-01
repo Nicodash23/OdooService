@@ -1,4 +1,5 @@
 .env
 Microdoc.txt
 /Data*
+!/Data/FrontendData/*
 log.txt
